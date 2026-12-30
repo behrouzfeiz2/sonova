@@ -863,7 +863,12 @@ class LibraryRepositoryImpl(context: Context) : LibraryRepository {
                     val idCol = col(MediaStore.Audio.Media._ID)
                     val titleCol = col(MediaStore.Audio.Media.TITLE)
                     val artistCol = col(MediaStore.Audio.Media.ARTIST)
-                    val albumArtistCol = col(MediaStore.MediaColumns.ALBUM_ARTIST)
+                    val albumArtistCol =
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            col(MediaStore.MediaColumns.ALBUM_ARTIST)
+                        } else {
+                            -1
+                        }
                     val albumCol = col(MediaStore.Audio.Media.ALBUM)
                     val durationCol = col(MediaStore.Audio.Media.DURATION)
                     val addedCol = col(MediaStore.Audio.Media.DATE_ADDED)
