@@ -642,7 +642,7 @@ class LibraryRepositoryImpl(context: Context) : LibraryRepository {
             if (entity != null) {
                 matchedIds.add(entity.id)
                 val merged = entity.copy(
-                    albumArtist = file.albumArtist?.takeIf { it.isNotBlank() } ?: entity.albumArtist,
+                    albumArtist = file.track.albumArtist?.takeIf { it.isNotBlank() } ?: entity.albumArtist,
                     localUri = file.localUri,
                     localPath = file.localPath ?: entity.localPath,
                     fileName = file.fileName ?: entity.fileName,
