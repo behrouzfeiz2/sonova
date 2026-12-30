@@ -45,7 +45,7 @@ object Tagging {
             }
             set(FieldKey.TITLE, track.title)
             set(FieldKey.ARTIST, track.artistLine)
-            set(FieldKey.ALBUM_ARTIST, track.artists.firstOrNull())
+            set(FieldKey.ALBUM_ARTIST, track.albumArtistLine)
             set(FieldKey.ALBUM, track.album)
             track.trackNumber?.takeIf { it > 0 }?.let { set(FieldKey.TRACK, it.toString()) }
             set(FieldKey.YEAR, track.releaseDate?.take(4))

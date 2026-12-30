@@ -20,6 +20,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.withTransaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import app.unstream.android.core.LibraryRepository
 import app.unstream.android.core.LibraryScanState
 import app.unstream.android.core.Lyrics
@@ -52,6 +54,7 @@ data class LibraryTrackEntity(
     val title: String,
     val artists: String, // joined with unit separator
     val album: String?,
+    val albumArtist: String?,
     val durationSec: Int?,
     val artworkUrl: String?,
     val source: String,
@@ -87,6 +90,7 @@ data class PlaylistTrackEntity(
     val title: String,
     val artists: String,
     val album: String?,
+    val albumArtist: String?,
     val durationSec: Int?,
     val artworkUrl: String?,
     val source: String,
@@ -106,6 +110,7 @@ data class LibraryTrackRow(
     val title: String,
     val artists: String,
     val album: String?,
+    val albumArtist: String?,
     val durationSec: Int?,
     val artworkUrl: String?,
     val source: String,
@@ -126,7 +131,7 @@ data class LibraryLyricsRow(
 @Dao
 interface LibraryDao {
     @Query(
-        "SELECT id, title, artists, album, durationSec, artworkUrl, source, " +
+        "SELECT id, title, artists, album, albumArtist, durationSec, artworkUrl, source, " +
             "sourceUrl, releaseDate, trackNumber, localUri, localPath, addedAt " +
             "FROM library_tracks ORDER BY addedAt DESC",
     )
@@ -194,7 +199,7 @@ interface LibraryDao {
 
 @Database(
     entities = [LibraryTrackEntity::class, PlaylistEntity::class, PlaylistTrackEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class UnstreamDatabase : RoomDatabase() {
@@ -202,6 +207,26 @@ abstract class UnstreamDatabase : RoomDatabase() {
 }
 
 private const val ARTIST_SEP = "\u001F"
+
+private val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE library_tracks ADD COLUMN albumArtist TEXT")
+        db.execSQL("ALTER TABLE playlist_tracks ADD COLUMN albumArtist TEXT")
+        // Existing rows get the lead artist as their best available album-artist value.
+        db.execSQL(
+            "UPDATE library_tracks SET albumArtist = CASE " +
+                "WHEN instr(artists, char(31)) > 0 " +
+                "THEN substr(artists, 1, instr(artists, char(31)) - 1) " +
+                "ELSE artists END",
+        )
+        db.execSQL(
+            "UPDATE playlist_tracks SET albumArtist = CASE " +
+                "WHEN instr(artists, char(31)) > 0 " +
+                "THEN substr(artists, 1, instr(artists, char(31)) - 1) " +
+                "ELSE artists END",
+        )
+    }
+}
 
 private fun Track.toEntity(
     localUri: String?,
@@ -214,6 +239,7 @@ private fun Track.toEntity(
     title = title,
     artists = artists.joinToString(ARTIST_SEP),
     album = album,
+    albumArtist = albumArtistLine.takeIf { it.isNotBlank() },
     durationSec = durationSec,
     artworkUrl = artworkUrl,
     source = source.name,
@@ -237,6 +263,7 @@ private fun LibraryTrackRow.toTrack(): Track = Track(
     title = title,
     artists = artists.toArtistList(),
     album = album,
+    albumArtist = albumArtist,
     durationSec = durationSec,
     artworkUrl = artworkUrl,
     source = runCatching { Source.valueOf(source) }.getOrDefault(Source.LOCAL),
@@ -253,6 +280,7 @@ private fun PlaylistTrackEntity.toTrack(): Track = Track(
     title = title,
     artists = artists.toArtistList(),
     album = album,
+    albumArtist = albumArtist,
     durationSec = durationSec,
     artworkUrl = artworkUrl,
     source = runCatching { Source.valueOf(source) }.getOrDefault(Source.LOCAL),
@@ -281,7 +309,7 @@ class LibraryRepositoryImpl(context: Context) : LibraryRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val db: UnstreamDatabase = Room.databaseBuilder(
         appContext, UnstreamDatabase::class.java, "unstream.db",
-    ).build()
+    ).addMigrations(MIGRATION_1_2).build()
     // No destructive fallback: a future schema bump without a migration
     // must fail loudly in testing, never wipe playlists on a user phone.
     // Before bumping the version, export the schema (needs the Room
@@ -614,6 +642,7 @@ class LibraryRepositoryImpl(context: Context) : LibraryRepository {
             if (entity != null) {
                 matchedIds.add(entity.id)
                 val merged = entity.copy(
+                    albumArtist = file.albumArtist?.takeIf { it.isNotBlank() } ?: entity.albumArtist,
                     localUri = file.localUri,
                     localPath = file.localPath ?: entity.localPath,
                     fileName = file.fileName ?: entity.fileName,
@@ -769,6 +798,9 @@ class LibraryRepositoryImpl(context: Context) : LibraryRepository {
         if (Build.VERSION.SDK_INT >= 29) {
             projection.add(MediaStore.MediaColumns.RELATIVE_PATH)
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            projection.add(MediaStore.MediaColumns.ALBUM_ARTIST)
+        }
         // Broad in SQL, exact in Kotlin below: any audio mime or a music
         // extension, plus everything in Music/Unstream whatever it claims
         // to be, minus files still being written by their owner app.
@@ -807,7 +839,8 @@ class LibraryRepositoryImpl(context: Context) : LibraryRepository {
         val fallbackProjection = projection.filterNot {
             it == MediaStore.Audio.Media.IS_RINGTONE ||
                 it == MediaStore.Audio.Media.IS_NOTIFICATION ||
-                it == MediaStore.Audio.Media.IS_ALARM
+                it == MediaStore.Audio.Media.IS_ALARM ||
+                it == MediaStore.MediaColumns.ALBUM_ARTIST
         }.toTypedArray()
 
         for ((volume, collection) in volumes) {
@@ -830,6 +863,7 @@ class LibraryRepositoryImpl(context: Context) : LibraryRepository {
                     val idCol = col(MediaStore.Audio.Media._ID)
                     val titleCol = col(MediaStore.Audio.Media.TITLE)
                     val artistCol = col(MediaStore.Audio.Media.ARTIST)
+                    val albumArtistCol = col(MediaStore.MediaColumns.ALBUM_ARTIST)
                     val albumCol = col(MediaStore.Audio.Media.ALBUM)
                     val durationCol = col(MediaStore.Audio.Media.DURATION)
                     val addedCol = col(MediaStore.Audio.Media.DATE_ADDED)
@@ -914,6 +948,9 @@ class LibraryRepositoryImpl(context: Context) : LibraryRepository {
                             title = title,
                             artists = listOf(artist),
                             album = text(albumCol)?.takeIf { it != "<unknown>" },
+                            albumArtist = text(albumArtistCol)?.takeIf {
+                                !it.isNullOrBlank() && it != "<unknown>"
+                            },
                             durationSec = (durationMs / 1000).toInt().takeIf { it > 0 },
                             artworkUrl = if (albumId > 0) {
                                 "content://media/external/audio/albumart/$albumId"
@@ -1071,6 +1108,7 @@ class LibraryRepositoryImpl(context: Context) : LibraryRepository {
                     title = track.title.take(500),
                     artists = track.artists.take(20).joinToString(ARTIST_SEP),
                     album = track.album,
+                    albumArtist = track.albumArtistLine.takeIf { it.isNotBlank() },
                     durationSec = track.durationSec,
                     artworkUrl = track.artworkUrl,
                     source = track.source.name,

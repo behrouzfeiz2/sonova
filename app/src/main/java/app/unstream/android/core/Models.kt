@@ -20,8 +20,13 @@ data class Track(
     val localUri: String? = null,
     val localPath: String? = null,
     val addedAt: Long = 0L,
+    val albumArtist: String? = null,
 ) {
     val artistLine: String get() = artists.joinToString(", ")
+    /** Album-level artist tag, falling back to the lead track artist when absent. */
+    val albumArtistLine: String
+        get() = albumArtist?.takeIf { it.isNotBlank() }
+            ?: artists.firstOrNull()?.takeIf { it.isNotBlank() }.orEmpty()
     /** Display join: Persian comma in Persian mode, Latin comma otherwise.
      *  artistLine stays the data join for tags and search queries. */
     fun artistLineFor(persian: Boolean): String =

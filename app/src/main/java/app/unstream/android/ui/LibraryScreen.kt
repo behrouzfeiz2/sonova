@@ -132,12 +132,13 @@ fun LibraryScreen(
             val base = if (query.isBlank()) tracks else tracks.filter {
                 it.title.contains(query, ignoreCase = true) ||
                     it.artistLine.contains(query, ignoreCase = true) ||
+                    it.albumArtistLine.contains(query, ignoreCase = true) ||
                     (it.album?.contains(query, ignoreCase = true) == true)
             }
             when (sort) {
                 LibrarySort.RECENT -> base.sortedByDescending { it.addedAt }
                 LibrarySort.TITLE -> base.sortedBy { it.title.lowercase() }
-                LibrarySort.ARTIST -> base.sortedBy { it.artistLine.lowercase() }
+                LibrarySort.ARTIST -> base.sortedBy { it.albumArtistLine.lowercase() }
             }
         }
     }
@@ -151,7 +152,7 @@ fun LibraryScreen(
     }
     val artistGroups = remember(filtered, tab) {
         if (tab != 3) emptyList() else filtered
-            .groupBy { s.artistDisplay(it.artists) }
+            .groupBy { s.artistDisplay(listOf(it.albumArtistLine)) }
             .entries.map { it.key.lowercase() to it }.sortedBy { it.first }
             .map { it.second }
     }
@@ -460,7 +461,9 @@ fun LibraryScreen(
             2 -> items(albumGroups, key = { "alb-" + it.key }) { (album, group) ->
                 GroupRow(
                     title = album,
-                    subtitle = group.firstOrNull()?.let { s.artistDisplay(it.artists) }.orEmpty(),
+                    subtitle = group.firstOrNull()?.let {
+                        s.artistDisplay(listOf(it.albumArtistLine))
+                    }.orEmpty(),
                     count = group.size,
                     artworkUrl = group.firstOrNull()?.artworkUrl,
                     round = false,

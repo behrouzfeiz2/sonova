@@ -79,6 +79,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -122,9 +123,12 @@ fun HomeScreen(
     val clipboard = LocalClipboardManager.current
     val searchFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     fun submitSearch(input: String) {
         category = SearchCategory.ALL
         viewModel.submit(input)
+        keyboard?.hide()
+        focusManager.clearFocus(force = true)
     }
 
     LaunchedEffect(sharedInput) {
@@ -165,11 +169,6 @@ fun HomeScreen(
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f)) {
                         Text(s.appName, style = MaterialTheme.typography.titleLargeEmphasized)
-                        Text(
-                            "LOOMDEV by Mehdi Rajabi",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                 }
                 if (showHero) {

@@ -27,6 +27,7 @@ private const val KEY_ID = "unstream.id"
 private const val KEY_TITLE = "unstream.title"
 private const val KEY_ARTISTS = "unstream.artists"
 private const val KEY_ALBUM = "unstream.album"
+private const val KEY_ALBUM_ARTIST = "unstream.albumArtist"
 private const val KEY_DURATION_SEC = "unstream.durationSec"
 private const val KEY_ARTWORK_URL = "unstream.artworkUrl"
 private const val KEY_SOURCE = "unstream.source"
@@ -83,6 +84,7 @@ private fun Track.toMediaItemInternal(resolvedUrl: String?): MediaItem {
         putString(KEY_TITLE, title)
         putStringArrayList(KEY_ARTISTS, ArrayList(artists))
         putString(KEY_ALBUM, album)
+        putString(KEY_ALBUM_ARTIST, albumArtistLine)
         putInt(KEY_DURATION_SEC, durationSec ?: -1)
         putString(KEY_ARTWORK_URL, artworkUrl)
         putString(KEY_SOURCE, source.name)
@@ -113,6 +115,7 @@ internal fun MediaItem.toTrackOrNull(): Track? {
             artists = extras.getStringArrayList(KEY_ARTISTS)?.toList()
                 ?: listOfNotNull(mediaMetadata.artist?.toString()),
             album = extras.getString(KEY_ALBUM),
+            albumArtist = extras.getString(KEY_ALBUM_ARTIST),
             durationSec = extras.getInt(KEY_DURATION_SEC, -1).takeIf { it > 0 },
             artworkUrl = extras.getString(KEY_ARTWORK_URL),
             source = runCatching {
