@@ -76,9 +76,9 @@ verify_sha "$FONT_DIR/vazirmatn_extrabold.ttf" \
 if [ ! -f "gradle/wrapper/gradle-wrapper.jar" ]; then
   if command -v gradle >/dev/null 2>&1; then
     echo "Generating Gradle wrapper..."
-    gradle wrapper --gradle-version 8.14.3
+    gradle wrapper --gradle-version 9.9.4
   else
-    fail "Gradle wrapper jar missing and no gradle on PATH. Install Gradle 8.14, then run: gradle wrapper"
+    fail "Gradle wrapper jar missing and no gradle on PATH. Install Gradle 9.9.4, then run: gradle wrapper"
   fi
 fi
 
