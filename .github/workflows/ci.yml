@@ -1,4 +1,5 @@
 name: CI
+# Temporary pull-request check to verify and collect the debug APK.
 
 on:
   push:
